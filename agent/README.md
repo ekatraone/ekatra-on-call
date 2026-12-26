@@ -21,7 +21,7 @@ You need a laptop or desktop. The steps follow Sarvam's documentation, and nobod
 Say no if Genie offers to call a phone number or to set up a campaign. This agent only answers calls that an owner starts on our page.
 
 ```text
-Build a new voice agent called "Ekatra on Call". It talks to people who start a call from our own web page. It never phones anyone, so don't set up a phone number, a campaign or a test call. Use my greeting and instructions word for word. Don't shorten, reword or add to them.
+Build a new voice agent called "Business Sahayak". It talks to people who start a call from our own web page. It never phones anyone, so don't set up a phone number, a campaign or a test call. Use my greeting and instructions word for word. Don't shorten, reword or add to them.
 
 VARIABLES
 Create two input variables, each with an empty default value: owner_name and problem. Our page fills them when a call starts. Where the instructions say @owner_name and @problem, insert those variables.

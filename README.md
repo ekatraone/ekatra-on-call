@@ -1,4 +1,4 @@
-# Ekatra on Call
+# Business Sahayak
 
 A WhatsApp tip after a workshop, and a voice helper for when you're stuck.
 
