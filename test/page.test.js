@@ -9,14 +9,14 @@ console.error = () => {};
 /** Just enough of a page for the voice note button. It doesn't replace a real phone. */
 function fakePage() {
   const make = () => ({
-    dataset: {}, listeners: {}, elements: { language: {} }, textContent: '', value: '', hidden: false,
+    classList: { add() {} }, dataset: {}, listeners: {}, elements: { language: {} }, textContent: '', value: '', hidden: false,
     append() {}, replaceChildren() {}, focus() {},
     addEventListener(type, listener) { this.listeners[type] = listener; },
   });
   const elements = {};
   const document = { createElement: make, getElementById: (id) => (elements[id] ??= make()) };
   document.getElementById('speak').hidden = true;
-  document.getElementById('problem');
+  for (const id of ['problem', 'phone']) document.getElementById(id);
   return { window: { document, location: { pathname: '/' }, addEventListener() {} }, elements };
 }
 
@@ -50,7 +50,7 @@ async function open({ status = { ready: false, voiceNotes: true }, answer } = {}
     window, mediaDevices, Recorder: FakeRecorder, loadSdk: async () => ({}),
     fetch: async (url, options) => {
       if (url === '/api/status') return Response.json(status);
-      sent.push({ url, type: options.headers['Content-Type'], size: options.body.size });
+      sent.push({ url, type: options.headers['Content-Type'], size: options.body.size ?? JSON.parse(options.body) });
       return answer();
     },
   });
@@ -97,4 +97,27 @@ test('a recording stops by itself before Saaras’s limit', async () => {
   const { done } = await recordVoiceNote({ mediaDevices, Recorder: FakeRecorder, maxMs: 5 });
   assert.equal((await done).size, 5);
   assert.ok(tracks.every((track) => !track.live));
+});
+
+test('“Call my phone” sends the number and says that Mira is calling', async () => {
+  const statuses = [200, 400];
+  const { elements, sent } = await open({
+    status: { ready: true, voiceNotes: true, phoneCalls: true },
+    answer: () => new Response('{}', { status: statuses.shift() }),
+  });
+  assert.equal(elements['phone-call'].hidden, false);
+  await elements['call-phone'].listeners.click();
+  assert.match(elements.message.textContent, /problem first/);
+  elements.problem.value = 'Price?';
+  elements.phone.value = '9876543210';
+  elements.start.elements.language.value = 'Hindi';
+  await elements['call-phone'].listeners.click();
+  assert.deepEqual(sent, [{
+    url: '/api/phone-call', type: 'application/json',
+    size: { phone: '9876543210', problem: 'Price?', name: '', language: 'Hindi' },
+  }]);
+  assert.match(elements['phone-note'].textContent, /calling you now/);
+  await elements['call-phone'].listeners.click();
+  assert.match(elements.message.textContent, /Indian mobile number/);
+  assert.equal(elements['call-phone'].disabled, false);
 });

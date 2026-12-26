@@ -1,3 +1,4 @@
+const OUTBOUND_URL = 'https://apps.sarvam.ai/api/outbounds/v1/';
 const RUNTIME_URL = 'https://apps.sarvam.ai/api/app-runtime/';
 const MODELS_URL = 'https://api.sarvam.ai/';
 
@@ -86,6 +87,31 @@ export function createSarvam(config, { fetch = globalThis.fetch } = {}) {
       const { url: callUrl, reference_id: referenceId } = await response.json();
       if (!callUrl || !referenceId) throw new Error('Voice Agents sent no call address');
       return { url: callUrl, reference_id: referenceId };
+    },
+
+    /** Voice Agents: ring one person now. */
+    async callPhone({ to, problem, name, language }) {
+      const { orgId, workspaceId, appId, phone } = config;
+      const url = new URL(
+        `orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/outbounds`,
+        OUTBOUND_URL,
+      );
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'X-API-Key': config.apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          app_config: {
+            app_id: appId,
+            app_version: Number(phone.agentVersion),
+            connection_config: { connection_id: phone.connectionId, agent_phone_number: phone.number },
+            agent_variables: { owner_name: name, problem },
+            app_overrides: { initial_language_name: language },
+          },
+          user_config: { user_phone_number: to },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new SarvamError('Voice Agents refused to ring a phone', response.status);
     },
 
     /** Saaras: a voice note of up to 30 seconds, as text in the language it was spoken in. */

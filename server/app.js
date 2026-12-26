@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createConversation } from './conversation.js';
 import { createLimits } from './limits.js';
-import { createSarvam } from './sarvam.js';
+import { createSarvam, LANGUAGES } from './sarvam.js';
 import { createWhatsApp, isFromMeta, readFailures, readMessages, sameText } from './whatsapp.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,6 +29,15 @@ const TRANSCRIPT_API = /^\/api\/invites\/([\w-]+)\/transcript$/;
 const VOICE_NOTE_TYPES = ['audio/webm', 'audio/mp4', 'audio/ogg'];
 
 const MAX_BODY_BYTES = 1024 * 1024;
+
+const MAX_PROBLEM_LENGTH = 300;
+const MAX_NAME_LENGTH = 40;
+
+/** An Indian mobile number, however it was typed, as +91 and ten digits. */
+function readMobile(value) {
+  const digits = String(value ?? '').replace(/[\s().-]/g, '').replace(/^(\+91|0091|91(?=\d{10}$)|0)/, '');
+  return /^[6-9]\d{9}$/.test(digits) ? `+91${digits}` : null;
+}
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -139,6 +148,12 @@ export function createApp(config, { fetch = globalThis.fetch, sdkDir = SDK_DIR, 
     perPersonPerHour: config.maxCallsPerVisitorPerHour,
     now,
   });
+  const phoneCallsReady = !config.missing.length && !config.phone.missing.length;
+  const numberLimits = createLimits({
+    perDay: config.maxPhoneCallsPerDay,
+    perPersonPerHour: config.maxCallsPerNumberPerHour,
+    now,
+  });
   const voiceNoteLimits = createLimits({
     perDay: config.maxVoiceNotesPerDay,
     perPersonPerHour: config.maxVoiceNotesPerVisitorPerHour,
@@ -184,6 +199,39 @@ export function createApp(config, { fetch = globalThis.fetch, sdkDir = SDK_DIR, 
     }
   }
 
+  /** The owner types their number, and the agent rings it. We don't store or log the number. */
+  async function ringPhone(req, res) {
+    if (!phoneCallsReady) throw new RequestError(503, 'Phone calls are not set up yet.');
+    refuseOtherSites(req);
+    const asked = parseJson(await readBody(req)) ?? {};
+    const to = readMobile(asked.phone);
+    if (!to) throw new RequestError(400, 'Not an Indian mobile number.');
+    const problem = String(asked.problem ?? '').trim().slice(0, MAX_PROBLEM_LENGTH);
+    if (!problem) throw new RequestError(400, 'The problem is missing.');
+    const name = String(asked.name ?? '').trim().slice(0, MAX_NAME_LENGTH);
+    const language = LANGUAGES.includes(asked.language) ? asked.language : 'Hindi';
+
+    const call = callLimits.take(visitorOf(req, config.trustProxyHops));
+    if (!call.ok) throw new RequestError(429, 'Too many calls for now.');
+    const ring = numberLimits.take(to);
+    if (!ring.ok) {
+      call.release();
+      throw new RequestError(429, 'Too many calls for now.');
+    }
+    try {
+      await sarvam.callPhone({ to, problem, name, language });
+      return sendJson(res, 200, { calling: true });
+    } catch (error) {
+      log.error(error.message);
+      // After a timeout the phone may still ring, so only a clear "no" gives the use back.
+      if (error.status) {
+        call.release();
+        ring.release();
+      }
+      throw new RequestError(error.status === 429 ? 429 : 502, 'Sarvam could not start the call.');
+    }
+  }
+
   function verifyWebhook(url, res) {
     const token = url.searchParams.get('hub.verify_token') ?? '';
     if (url.searchParams.get('hub.mode') !== 'subscribe' || !sameText(token, config.whatsapp.verifyToken)) {
@@ -225,9 +273,10 @@ export function createApp(config, { fetch = globalThis.fetch, sdkDir = SDK_DIR, 
     const transcriptOf = pathname.match(TRANSCRIPT_API)?.[1];
     if (transcriptOf && req.method === 'POST') return receiveTranscript(req, res, transcriptOf);
     if (pathname === '/api/voice-note' && req.method === 'POST') return writeDownVoiceNote(req, res);
+    if (pathname === '/api/phone-call' && req.method === 'POST') return ringPhone(req, res);
     if (req.method !== 'GET') throw new RequestError(405, 'Not allowed.');
 
-    if (pathname === '/api/status') return sendJson(res, 200, { ready: !config.missing.length, voiceNotes: Boolean(config.modelsApiKey) });
+    if (pathname === '/api/status') return sendJson(res, 200, { ready: !config.missing.length, voiceNotes: Boolean(config.modelsApiKey), phoneCalls: phoneCallsReady });
     const inviteToken = pathname.match(INVITE_API)?.[1];
     if (inviteToken) {
       const invite = conversation.invite(inviteToken);

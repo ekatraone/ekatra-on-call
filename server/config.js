@@ -5,6 +5,13 @@ const CALL_SETTINGS = {
   appId: 'SARVAM_APP_ID',
 };
 
+// Only for "Call my phone". Sarvam wants an exact, committed agent version here.
+const PHONE_SETTINGS = {
+  connectionId: 'SARVAM_CONNECTION_ID',
+  number: 'SARVAM_PHONE_NUMBER',
+  agentVersion: 'SARVAM_PHONE_AGENT_VERSION',
+};
+
 const WHATSAPP_SETTINGS = {
   accessToken: 'WHATSAPP_ACCESS_TOKEN',
   phoneNumberId: 'WHATSAPP_PHONE_NUMBER_ID',
@@ -35,6 +42,7 @@ export function readConfig(env) {
   const whatsapp = readGroup(env, WHATSAPP_SETTINGS);
   return {
     ...calls,
+    phone: readGroup(env, PHONE_SETTINGS),
     appVersion: (env.SARVAM_APP_VERSION ?? '').trim(),
     // Sarvam's docs don't say whether a Voice Agents key also works for its
     // speech and text models, so a second key can be set for those.
@@ -45,6 +53,8 @@ export function readConfig(env) {
     maxVoiceNotesPerVisitorPerHour: wholeNumber(env.MAX_VOICE_NOTES_PER_VISITOR_PER_HOUR, 20),
     maxCallsPerDay: wholeNumber(env.MAX_CALLS_PER_DAY, 40),
     maxCallsPerVisitorPerHour: wholeNumber(env.MAX_CALLS_PER_VISITOR_PER_HOUR, 5),
+    maxPhoneCallsPerDay: wholeNumber(env.MAX_PHONE_CALLS_PER_DAY, 20),
+    maxCallsPerNumberPerHour: wholeNumber(env.MAX_CALLS_PER_NUMBER_PER_HOUR, 2),
     trustProxyHops: wholeNumber(env.TRUST_PROXY_HOPS, 0),
   };
 }

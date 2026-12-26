@@ -57,6 +57,7 @@ form,
 }
 
 form > label,
+#phone-call > label,
 legend {
   margin-top: 0.75rem;
   padding: 0;
@@ -145,6 +146,23 @@ button:disabled {
 .second[data-state='recording'] {
   border-color: var(--stop);
   color: var(--stop);
+}
+
+#phone-call {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.number {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.or {
+  margin: 0.75rem 0 0;
+  color: var(--quiet);
+  text-align: center;
 }
 
 #hang-up {

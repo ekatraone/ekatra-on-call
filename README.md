@@ -22,7 +22,7 @@ Owners of small businesses in India who have just learned about an AI tool and w
 4. **Summary:** WhatsApp sends them the steps they took, and asks if it worked. If not, they get another call.
 5. **Check-in:** a few days later, WhatsApp asks if they're still using the tool.
 
-The owner always starts the call. We don't ring people.
+The owner always asks for the call. They can talk in the browser, or type their mobile number and Mira, the voice agent, rings them. We don't ring anyone who hasn't asked.
 
 Our first example is the price question above: by the end of the call, the owner has written a clear reply themselves and knows how to do it again.
 
@@ -33,6 +33,7 @@ Our first example is the price question above: by the end of the call, the owner
 | Page where the owner writes the problem, picks a language and taps "Start call" | Built |
 | Server that keeps the Sarvam key private and limits the number of calls | Built |
 | "Say it instead" on the page: the owner speaks the problem, and Saaras writes it down. It needs only the key | Built |
+| "Call my phone" on the page: the owner types their number, and the agent rings it | Built |
 | Live transcript on the page during the call | Built |
 | WhatsApp tip, and the owner's problem by text or voice note | Built |
 | WhatsApp button that opens the call page with the problem filled in | Built |
@@ -84,6 +85,10 @@ With only `SARVAM_API_KEY` set, you can already tap **Say it instead** and see y
 
 To try it on a phone, the page has to be served over https, because phones allow the microphone only there. When you host it, set `TRUST_PROXY_HOPS` to the number of proxies your provider uses, which is 2 on Railway. Otherwise all visitors share one hourly limit. Run the tests with `npm test`. They need no key and make no calls.
 
+### Let owners ask for a phone call
+
+Connect or rent a number in Sarvam, then fill in the "Call my phone" part of `.env`. The page shows the box only when all three settings are there. Each call costs money and rings a real phone. Nothing checks that a number belongs to the person who typed it, so keep the limits low.
+
 ### Add WhatsApp
 
 1. In your Meta app, open **WhatsApp > API Setup**. Use the test number, and add your own phones to its list of recipients.
@@ -115,7 +120,7 @@ An owner who comes from WhatsApp opens a private link that lasts a day. When the
 - This repo has no real participants' data. We test with our own phones.
 - Our server has no database. It keeps an owner's phone number, first name and problem in memory for up to a day, so that it can send the summary. Sending STOP deletes the name and the problem at once, and closes the link. The number stays in the daily message count until the day is over.
 - The call transcript is used to write the summary, and our server doesn't keep it.
-- Sarvam processes the voice note, the messages and the call, and may keep records of them. We give it a random id for each call, never the owner's phone number. WhatsApp messages go through Meta.
+- Sarvam processes the voice note, the messages and the call, and may keep records of them. For a call in the browser we give it a random id, never the owner's phone number. For "Call my phone" it gets the number, because it has to ring it. Our server keeps that number in memory for up to a day, only to limit calls. WhatsApp messages go through Meta.
 
 ## What came before the hackathon
 

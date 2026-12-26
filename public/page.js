@@ -143,6 +143,39 @@ export async function mount({ window, mediaDevices, Recorder, loadSdk, fetch = g
     if (status === 'ended') sendTranscript();
   }
 
+  /** Mira rings the owner's phone, so this page needs no microphone. */
+  async function callPhone() {
+    if (recording) return showMessage('Tap Stop first, then ask for the call.');
+    if (!get('problem').value.trim()) return showMessage('Write a line about your problem first.');
+    if (!get('phone').value.trim()) return showMessage('Enter your mobile number first.');
+    showMessage('');
+    get('phone-note').textContent = '';
+    get('call-phone').disabled = true;
+    get('call-phone').textContent = 'Calling…';
+    try {
+      const response = await fetch('/api/phone-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: get('phone').value,
+          problem: get('problem').value,
+          name: get('name').value,
+          language: form.elements.language.value,
+        }),
+      });
+      if (response.status === 400) throw new CallError('That doesn’t look like an Indian mobile number. Please check it.');
+      if (response.status === 429) throw new CallError('We’ve had a lot of calls. Please try again in an hour.');
+      if (!response.ok) throw new Error(`The phone call was refused: HTTP ${response.status}`);
+      get('phone-note').textContent = 'Mira is calling you now. Please pick up.';
+    } catch (error) {
+      console.error(error);
+      showMessage(error instanceof CallError ? error.message : 'We couldn’t place the call. Please try again.');
+    } finally {
+      get('call-phone').disabled = false;
+      get('call-phone').textContent = 'Call my phone';
+    }
+  }
+
   // Load the SDK before the button works. Browsers allow sound only right after
   // a tap, and a slow download in between could use that up.
   let sdk;
@@ -159,6 +192,11 @@ export async function mount({ window, mediaDevices, Recorder, loadSdk, fetch = g
           : 'Calls aren’t switched on yet. The team still has to add its Sarvam details.',
       );
       return;
+    }
+    if (status.phoneCalls) {
+      get('phone-call').hidden = false;
+      get('start-call').classList.add('second');
+      get('call-phone').addEventListener('click', callPhone);
     }
     if (token) await fillInFromWhatsApp();
     sdk = await loadSdk();
