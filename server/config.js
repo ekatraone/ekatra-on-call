@@ -20,6 +20,12 @@ const WHATSAPP_SETTINGS = {
   publicUrl: 'PUBLIC_URL',
 };
 
+// Ekatra's course app, when the WhatsApp number belongs to it.
+const MICROLEARN_SETTINGS = {
+  url: 'MICROLEARN_URL',
+  secret: 'MICROLEARN_SECRET',
+};
+
 function readGroup(env, settings) {
   const values = Object.fromEntries(
     Object.entries(settings).map(([name, variable]) => [name, (env[variable] ?? '').trim()]),
@@ -43,11 +49,15 @@ export function readConfig(env) {
   return {
     ...calls,
     phone: readGroup(env, PHONE_SETTINGS),
+    microlearn: readGroup(env, MICROLEARN_SETTINGS),
+    publicUrl: whatsapp.publicUrl.replace(/\/+$/, ''),
+    lineSecret: (env.SARVAM_LINE_WEBHOOK_SECRET ?? '').trim(),
+    dataFile: (env.DATA_FILE ?? '').trim(),
     appVersion: (env.SARVAM_APP_VERSION ?? '').trim(),
     // Sarvam's docs don't say whether a Voice Agents key also works for its
     // speech and text models, so a second key can be set for those.
     modelsApiKey: (env.SARVAM_MODELS_API_KEY ?? '').trim() || calls.apiKey,
-    whatsapp: { ...whatsapp, publicUrl: whatsapp.publicUrl.replace(/\/+$/, '') },
+    whatsapp,
     port: wholeNumber(env.PORT, 3000),
     maxVoiceNotesPerDay: wholeNumber(env.MAX_VOICE_NOTES_PER_DAY, 200),
     maxVoiceNotesPerVisitorPerHour: wholeNumber(env.MAX_VOICE_NOTES_PER_VISITOR_PER_HOUR, 20),

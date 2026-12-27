@@ -76,6 +76,8 @@ export function createWhatsApp({ accessToken, phoneNumberId }, { fetch = globalT
   }
 
   return {
+    voiceNotes: true,
+
     sendText: (to, body) => send(to, { type: 'text', text: { body, preview_url: false } }),
 
     /** A question with up to three answers to tap. The tap comes back with the button's id. */
